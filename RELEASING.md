@@ -10,8 +10,9 @@ That is the whole gate, and it includes the second JDK and a 500-seed soak. Then
 
 - [ ] `CHANGELOG.md` has a section for the version, and it includes what was **found** rather than
       only what was added
-- [ ] Every number in `README.md` was re-measured with the command printed beside it
-- [ ] `./scripts/demo.sh` still produces the transcript in the README
+- [ ] Every number in `README.md` and `docs/benchmarks.md` was re-measured with the command
+      printed beside it in `docs/benchmarks.md`
+- [ ] `./scripts/demo.sh` still produces the transcript in `docs/tour.md` and the README
 - [ ] If the on-disk format changed: the version was bumped, and `CHANGELOG.md` says what a reader
       of the old format should do
 - [ ] `docs/design/0005-scope.md` still describes what is actually absent

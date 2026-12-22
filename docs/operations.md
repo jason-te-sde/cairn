@@ -226,7 +226,7 @@ for a bulk import, and for benchmarks that are measuring something else.
 `cairnctl state --at=N`, `cairnctl verify` and `GET /v1/state` run **on the thread that owns the
 kernel**, because they replay the log and the log belongs to that thread. So a history query holds
 up the commands behind it: measured at **9.6 ms per call over a 4,000-record log** on the hardware
-in the README, scaling linearly with how much log there is above the newest snapshot.
+in [`benchmarks.md`](benchmarks.md), scaling linearly with how much log there is above the newest snapshot.
 
 That is a consequence of the single-writer design rather than an oversight, and it is fine for what
 these are — operator commands, not a serving path. It is worth knowing before wiring `verify` into
