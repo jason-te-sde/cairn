@@ -19,7 +19,7 @@ import org.slf4j.LoggerFactory;
  *
  * <p>No framework and no container. The JDK's own HTTP server, a fixed thread pool for requests,
  * and one thread that owns the kernel. That is the whole runtime, which is why the dependency list
- * in the README is one entry long and why a clean clone builds in seconds.
+ * in docs/benchmarks.md is one entry long and why a clean clone builds in seconds.
  */
 public final class Main {
 

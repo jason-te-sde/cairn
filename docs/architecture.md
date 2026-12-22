@@ -34,6 +34,43 @@ argument and the measured cost.
 
 ## One thread owns the kernel
 
+```mermaid
+flowchart TB
+    subgraph client["client"]
+        CTL["cairnctl"]
+        CURL["HTTP / curl"]
+    end
+
+    subgraph server["cairn-server · one process"]
+        HTTP["HTTP threads<br/><i>reads take one reference</i>"]
+        OWNER["<b>cairn-kernel thread</b><br/>append · fsync · apply · drain"]
+        STATE[("state<br/><i>volatile, immutable</i>")]
+    end
+
+    subgraph core["cairn-core · pure"]
+        K["Kernel.apply<br/><i>no threads · no clock · no I/O · no deps</i>"]
+    end
+
+    LOG["cairn-store<br/><i>segmented · checksummed · append-only</i>"]
+    BLOB["cairn-store<br/><i>content-addressed artifacts</i>"]
+    OUT["outbox<br/><i>in the state, sequenced</i>"]
+    WORLD["consumer<br/><i>collector · events · caches</i>"]
+
+    CTL --> HTTP
+    CURL --> HTTP
+    HTTP -- "writes: submit" --> OWNER
+    HTTP -- "reads: no lock" --> STATE
+    HTTP -- "uploads: hash while writing" --> BLOB
+    OWNER -- "persist, then apply" --> LOG
+    OWNER -- "state, command" --> K
+    K -- "new state + effects" --> STATE
+    STATE --> OUT
+    OWNER -- "deliver in order" --> WORLD
+    WORLD -- "AckEffects, through the log" --> OWNER
+```
+
+The same, as threads:
+
 ```
        HTTP threads                 cairn-kernel (one)              cairn-dispatch (timer)
             │                              │                                │
@@ -129,6 +166,40 @@ noticing, and the depth of that lag is the metric to watch.
 | The outside world ends up agreeing | ordered delivery from a contiguous outbox | I12, once delivery catches up |
 | The state is what the log says | canonical encoding | `cairnctl verify` |
 
+## What it does
+
+| | Notes |
+| --- | --- |
+| Immutable versions | the artifact, parents and labels never change. A republish with identical content is an accepted retry; anything different is refused |
+| Content-addressed artifacts | the digest is computed from the bytes while writing, never taken from the caller |
+| Reference counting | an artifact is stored once however many versions point at it, and collected when the last live reference goes |
+| Lineage | every declared ancestor must exist and be live; a version with live descendants cannot be deleted, so provenance never dangles |
+| Stages | `STAGING → PRODUCTION → ARCHIVED / DEPRECATED`, as a relation rather than conditionals. Promotion demotes the incumbent in the same transition |
+| Exactly-once effects | ordered outbox, retrying dispatcher, deduplicating consumer |
+| Idempotence in the log index | applying an entry twice is a no-op, so no driver has to be careful |
+| Crash-recoverable log | checksummed, append-only, torn tails survivable, prefix released after a snapshot |
+| Snapshots | written atomically; a damaged one is skipped in favour of an older one rather than refusing to start |
+| Time travel | `state --at=N` reconstructs any point in history, through the same code path recovery uses |
+| Integrity audit | `verify` re-derives everything from the log and compares by canonical digest |
+
+The parts that are about being run rather than about correctness:
+
+| | Notes |
+| --- | --- |
+| Bearer tokens | with a separate admin token, because ejecting what is in production is not the same privilege as publishing something nobody uses yet |
+| Secure by default | a non-loopback bind without a token is refused unless `--insecure` |
+| Prometheus metrics | including `cairn_outbox_depth`, the number that reveals a registry drifting away from the world while every other metric looks fine |
+| `/healthz` and `/readyz` | which answer different questions |
+| A container image | built by CI, then driven through a real publish, a promote, a read-back, a refused republish, and a `SIGKILL` restart that has to come back with the same state digest |
+| An effect log | delivered effects as JSON lines with their sequence numbers: a queue any consumer can tail and deduplicate against |
+| `fsck` | reports orphaned artifacts and deletes nothing, because a sweep that deleted whatever it could not find a reference for would race every upload in flight |
+
+Not implemented, on purpose: consensus (this is the state machine, not the protocol; it is designed
+to sit behind one), a persistent sorted map, outbox backpressure, semantic version ordering,
+multi-tenancy, TLS, rate limiting, encryption at rest. [`design/0005-scope.md`](design/0005-scope.md)
+gives the reasoning for each, and names what was deliberately not taken from the system this
+project is derived from.
+
 ## Reading the code
 
 Half an hour, in this order:
@@ -145,3 +216,4 @@ Half an hour, in this order:
 | `server/Engine.java` | one thread, and why the dispatcher runs on it |
 | `testkit/Invariants.java` | the twelve properties, as executable checks |
 | `testkit/Simulator.java` | what is injected, and what is deliberately not modelled |
+| `testkit/ColonCodec.java` | the record format this project replaces, runnable |

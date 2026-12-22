@@ -259,7 +259,7 @@ class FlawTest {
     @Test
     @org.junit.jupiter.api.Order(10)
     void theInheritedFlawsAreTheOnesTheOriginalActuallyHad() {
-        // Recorded as a test so the claim in the README cannot drift from the enum.
+        // Recorded as a test so the claim in docs/testing.md cannot drift from the enum.
         Set<Flaw> inherited = EnumSet.noneOf(Flaw.class);
         for (Flaw flaw : Flaw.values()) {
             if (flaw.inherited()) {

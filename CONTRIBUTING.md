@@ -37,8 +37,8 @@ useless. Say in the pull request why they still deserve to agree.
 build. `FlawTest` asserts the mapping between each known defect and the check that catches it, so
 this fails loudly — please do not "fix" it by editing the mapping.
 
-**A number in the README that was not re-measured.** Every figure there has the command that
-produced it. If a change moves one, re-run the command and update both.
+**A number in the README that was not re-measured.** Every figure in `docs/benchmarks.md` has the
+command that produced it. If a change moves one, re-run the command and update both.
 
 **A new rejection code with no way to reach it.** `SoakTest` asserts the sweep reaches every code in
 `RejectionCode`. Add the code and the generator shape that produces it.

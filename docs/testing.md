@@ -217,6 +217,20 @@ the owning thread and queues behind every command. Calibrating both to the same 
 one test toothless and the other impossible. The first version used one number for everything —
 taken from the racy behaviour it was written to catch.
 
+## Bugs the tests found
+
+| Bug | What caught it |
+| --- | --- |
+| An `ArtifactCollected` effect still in the outbox could delete bytes that had legitimately been re-ingested. Delete the last version referencing an artifact, re-ingest the same bytes, publish a new version against them, and then the collector finally runs, leaving a live version pointing at nothing. Nothing in the state accounted for a decision that had been committed and not yet carried out. | Working through what the simulator's downstream world would actually do, before the fault was written. The fix added a field to `Blob`, a rejection code, and an invariant. |
+| `AckEffects` is a privileged command. An acknowledgement from something that has not delivered anything moves the delivery watermark past effects nobody sent, discarding them, and the kernel cannot tell it from a real one. Exactly-once therefore holds only if the dispatcher is the only thing that can propose one. | A simulation failing invariant I7: `effect #25 is acknowledged through 26 but was never applied downstream`. The generator had been proposing them like any other command. Now a stated property of the deployment, with no HTTP route that reaches it. |
+| `svarint` overflowed into the sign bit. Zigzagging a value of large magnitude sets the top bit, and the unsigned writer, correctly refusing a negative length, then refused a correct encoding. Every timestamp beyond 2^62 ms was unwritable. | A boundary sweep over every byte-length transition, before the codec had ever been used for anything. |
+| A defensive copy was not defensive about ordering. `new TreeMap<>(sortedMap)` inherits the source map's comparator, so a caller holding a reverse-ordered `SortedMap` (legal Java) would have got a reverse-ordered registry back. Every canonical encoding here assumes ascending keys, so the digest that identifies a replica would have depended on which map implementation built it. | A codec test that passed a reversed map in on purpose to check the encoder refused it, and discovered the encoder never saw one. |
+| A port's contract promised more than an implementation could deliver. `discardThrough` said it discarded "every record at or below" an index. The in-memory log honoured that exactly; a segmented log can only free whole files. The two disagreed about `firstIndex()` on the first seed that discarded anything. | A differential test between the two log implementations. The contract was wrong, not either implementation: an append-only log cannot free records at an arbitrary boundary without rewriting a file. |
+| Segment reads issued two syscalls per record, so replaying a log in batches was quadratic in the number of records. | A benchmark, which then showed the remaining cost was not in the log at all, but in the kernel's per-model map copy. That is now measured as a curve and documented as a limit ([benchmarks](benchmarks.md#the-kernels-scaling-limit)). |
+| Two read endpoints raced the thread that owns the log. `GET /metrics` asked the log for its size and threw `ClosedChannelException` when a checkpoint closed a segment underneath it; `GET /v1/state` ran the entire replay path off-thread and threw `ConcurrentModificationException` when the segment list was rebuilt. | A concurrency test written to look for exactly this ([above](#the-concurrency-layer)). `FileCommandLog` now claims ownership on first use and refuses other threads by name, which immediately caught a third instance. |
+| The jar dispatched `cairnctl --url=... status` to the server. One jar is two programs, and the rule for which was "is the first argument a bare word". The client's own help documents `--url=<base>` as a flag, so the natural invocation went to the server, which refused `--url` as an unknown flag. The rule is now "is there a bare word anywhere", which is unambiguous because no server flag is one. | The first CI run after the repository was pushed: two jobs independently, `clean clone` and `container works`, because they were the only things that ran the client with a leading flag. Nothing had tested the dispatch at all; it has fifteen cases now. |
+| A documented command did not work. `mvn test -pl cairn-testkit -Dtest=SoakTest` leaves the parent POM out of the reactor, and the enforcer's `reactorModuleConvergence` rule then refuses to run at all. It was in the README, the testing guide, two CI workflows, the preflight script and four javadocs. | Running every command in the documentation instead of assuming it worked. |
+
 ## What this suite does not cover
 
 Stated because a testing document that only lists strengths is marketing.
@@ -236,8 +250,8 @@ Stated because a testing document that only lists strengths is marketing.
 - **The blob store is not tested under concurrent writers of the same digest.** Two uploads of the
   same bytes race on an atomic rename, which is safe, and the test suite asserts deduplication
   serially rather than concurrently.
-- **The HTTP layer is not load tested.** `com.sun.net.httpserver` is thread-per-request and the
-  README says so; there is no measurement of where it stops coping.
+- **The HTTP layer is not load tested.** `com.sun.net.httpserver` is thread-per-request, as
+  `design/0006-no-framework.md` says; there is no measurement of where it stops coping.
 - **No fuzzing beyond the structured corpus.** The codec gets every bit flip of a real snapshot and a
   hand-built rejection corpus; it does not get a coverage-guided fuzzer.
 - **The container path is only ever exercised by CI, never locally.** The `container` job in

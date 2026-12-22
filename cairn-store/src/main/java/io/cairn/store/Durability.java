@@ -5,9 +5,9 @@ package io.cairn.store;
  *
  * <p>Exposed as a choice rather than decided once because the cost is enormous and measured: an
  * fsync per record is roughly two orders of magnitude slower than none on the hardware in this
- * project's README, and the right point on that curve depends on what the operator is willing to
- * lose. What is not a choice is the ordering: a command is never reported as applied before the
- * mode's promise has been kept.
+ * project's docs/benchmarks.md, and the right point on that curve depends on what the operator is
+ * willing to lose. What is not a choice is the ordering: a command is never reported as applied
+ * before the mode's promise has been kept.
  */
 public enum Durability {
 
@@ -16,7 +16,7 @@ public enum Durability {
      *
      * <p>The only mode under which an acknowledged command survives a power loss. Also the only
      * mode whose throughput is bounded by the disk rather than by the CPU, which is why the
-     * benchmark in the README reports all three.
+     * benchmark in docs/benchmarks.md reports all three.
      */
     SYNC_EACH,
 

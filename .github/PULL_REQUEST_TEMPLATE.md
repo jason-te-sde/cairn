@@ -17,8 +17,8 @@
       (`mvn test -pl cairn-testkit -am -Dtest=FlawTest`)
 - [ ] If the on-disk format changed: the format version was bumped and `CHANGELOG.md` says what a
       reader of the old format should do
-- [ ] If a number in the README changed: it was re-measured, and the command that produced it is
-      still the command in the README
+- [ ] If a number in the README or `docs/benchmarks.md` changed: it was re-measured, and the
+      command that produced it is still the command in `docs/benchmarks.md`
 
 ## What this does not cover
 

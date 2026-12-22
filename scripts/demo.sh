@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The transcript in the README, as a script. Run it to reproduce every line of it.
+# The transcript in docs/tour.md and the README, as a script. Run it to reproduce every line of it.
 #
 # Exists because a README transcript that was typed by hand is a README transcript that is wrong by
 # the next release. This one produces it.

@@ -26,7 +26,7 @@ import java.util.TreeMap;
  *
  * <p>The cost is allocation: every command copies the maps on the path it touched. Structural
  * sharing keeps that proportional to the change rather than to the registry, and the throughput
- * number in the README is measured rather than assumed.
+ * number in docs/benchmarks.md is measured rather than assumed.
  *
  * <p>Every map is sorted. That is what makes {@code cairn-codec} able to produce one canonical
  * encoding per state, and therefore what makes two replicas comparable by a single SHA-256 rather
